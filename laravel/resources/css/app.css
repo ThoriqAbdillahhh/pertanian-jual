@@ -96,7 +96,7 @@ textarea:focus-visible {
 }
 
 .site-nav {
-    width: min(100% - 5rem, 1200px);
+    width: min(100% - 3rem, 1440px);
     min-height: 68px;
     margin-inline: auto;
     display: flex;
@@ -147,7 +147,7 @@ textarea:focus-visible {
 }
 
 .site-content {
-    width: min(100% - 5rem, 1200px);
+    width: min(100% - 3rem, 1440px);
     min-height: calc(100vh - 155px);
     margin: 0 auto;
     padding-block: 1.75rem 3rem;
@@ -462,7 +462,7 @@ h3 {
 }
 
 .page-panel {
-    max-width: 760px;
+    max-width: 900px;
 }
 
 .page-panel form,
@@ -633,7 +633,7 @@ form + p[role='alert'] {
 }
 
 .review-card {
-    max-width: 760px;
+    max-width: 900px;
 }
 
 .review-rating {
@@ -717,7 +717,7 @@ form + p[role='alert'] {
 @media (max-width: 800px) {
     .site-nav,
     .site-content {
-        width: min(100% - 2rem, 1200px);
+        width: min(100% - 1.5rem, 1440px);
     }
 
     .catalog-layout {
@@ -763,7 +763,7 @@ form + p[role='alert'] {
     }
 
     .site-content {
-        width: min(100% - 1.5rem, 1200px);
+        width: min(100% - 1.5rem, 1440px);
         padding-top: 1rem;
     }
 
