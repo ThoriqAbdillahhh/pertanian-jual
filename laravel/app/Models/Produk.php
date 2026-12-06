@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Produk extends Model
 {
@@ -42,6 +43,16 @@ class Produk extends Model
     public function komoditas(): BelongsTo
     {
         return $this->belongsTo(Komoditas::class, 'komoditas_id');
+    }
+
+    public function ulasan(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            Ulasan::class,
+            PesananItem::class,
+            'produk_id',
+            'pesanan_item_id',
+        );
     }
 
     public function hargaPasarTerbaru(): ?HargaPasar

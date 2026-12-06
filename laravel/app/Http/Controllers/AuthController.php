@@ -34,6 +34,7 @@ class AuthController extends Controller
         $user->assignRole('pembeli');
 
         Auth::login($user);
+        $request->session()->regenerate();
 
         return redirect()->route('beranda')->with('success', 'Pendaftaran berhasil.');
     }

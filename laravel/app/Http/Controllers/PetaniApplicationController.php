@@ -28,7 +28,7 @@ class PetaniApplicationController extends Controller
             'dokumen_verifikasi' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ]);
 
-        $path = $request->file('dokumen_verifikasi')->store('verifikasi', 'public');
+        $path = $request->file('dokumen_verifikasi')->store('verifikasi', 'local');
 
         KelompokTani::updateOrCreate(
             ['user_id' => $request->user()->id],

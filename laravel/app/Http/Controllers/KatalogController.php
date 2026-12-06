@@ -19,7 +19,7 @@ class KatalogController extends Controller
             ->when($request->filled('wilayah'), fn ($query) => $query->whereHas(
                 'kelompokTani',
                 fn ($group) => $group->where('wilayah', 'like', '%'.$request->string('wilayah').'%',
-            )))
+                )))
             ->when($request->filled('q'), fn ($query) => $query->where(
                 'nama',
                 'like',
@@ -37,9 +37,17 @@ class KatalogController extends Controller
 
     public function show(Produk $produk): View
     {
-        abort_unless($produk->status === 'aktif', 404);
+        abort_unless(
+            $produk->status === 'aktif'
+                && $produk->kelompokTani?->status_verifikasi === 'disetujui',
+            404,
+        );
 
-        $produk->load(['kelompokTani', 'komoditas']);
+        $produk->load([
+            'kelompokTani',
+            'komoditas',
+            'ulasan.pembeli',
+        ]);
 
         return view('katalog.detail', ['produk' => $produk]);
     }

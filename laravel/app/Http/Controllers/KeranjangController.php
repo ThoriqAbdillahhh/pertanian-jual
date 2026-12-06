@@ -25,6 +25,10 @@ class KeranjangController extends Controller
             'jumlah' => ['required', 'integer', 'min:1'],
         ]);
 
+        if ($produk->kelompokTani?->status_verifikasi !== 'disetujui') {
+            return back()->withErrors(['produk' => 'Kelompok tani belum disetujui untuk berjualan.']);
+        }
+
         if ($produk->status !== 'aktif' || $produk->stok < $data['jumlah']) {
             return back()->withErrors(['jumlah' => 'Stok produk tidak mencukupi.']);
         }

@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\KelompokTani;
 use App\Models\KeranjangItem;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Models\PesananItem;
+use App\Models\Produk;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -61,12 +62,15 @@ class CheckoutController extends Controller
             }
 
             $kelompokId = $groupIds->first();
-            $kelompok = \App\Models\KelompokTani::lockForUpdate()->findOrFail($kelompokId);
+            $kelompok = KelompokTani::lockForUpdate()->findOrFail($kelompokId);
+            if ($kelompok->status_verifikasi !== 'disetujui') {
+                abort(422, 'Kelompok tani belum disetujui untuk berjualan.');
+            }
             $ongkir = $data['metode_pengiriman'] === 'ekspedisi' ? $kelompok->ongkir_manual : 0;
             $subtotal = 0;
 
             foreach ($items as $item) {
-                $produk = \App\Models\Produk::lockForUpdate()->findOrFail($item->produk_id);
+                $produk = Produk::lockForUpdate()->findOrFail($item->produk_id);
                 if ($produk->status !== 'aktif' || $produk->stok < $item->jumlah) {
                     abort(422, 'Stok produk tidak mencukupi.');
                 }

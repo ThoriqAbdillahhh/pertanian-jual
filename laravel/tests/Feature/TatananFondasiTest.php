@@ -3,17 +3,20 @@
 namespace Tests\Feature;
 
 use App\Models\HalamanStatis;
+use App\Models\HargaPasar;
 use App\Models\KelompokTani;
 use App\Models\Komoditas;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-use Database\Seeders\RoleSeeder;
-use Database\Seeders\HalamanStatisSeeder;
-use App\Models\Produk;
-use App\Models\HargaPasar;
-use App\Models\KeranjangItem;
 use App\Models\Pesanan;
+use App\Models\PesananItem;
+use App\Models\Produk;
+use App\Models\Tiket;
+use App\Models\User;
+use Database\Seeders\HalamanStatisSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
 
 class TatananFondasiTest extends TestCase
 {
@@ -152,6 +155,14 @@ class TatananFondasiTest extends TestCase
             'transaction_id' => 'midtrans-uji',
         ];
 
+        $mismatchPayload = $payload;
+        $mismatchPayload['gross_amount'] = (string) ((int) $gross + 1).'.00';
+        $mismatchPayload['signature_key'] = hash(
+            'sha512',
+            $orderId.'200'.$mismatchPayload['gross_amount'].'test-server-key',
+        );
+        $this->post('/midtrans/notifikasi', $mismatchPayload)->assertStatus(422);
+
         $this->post('/midtrans/notifikasi', $payload)->assertOk();
         $this->post('/midtrans/notifikasi', $payload)->assertOk();
 
@@ -159,5 +170,463 @@ class TatananFondasiTest extends TestCase
         $produk->refresh();
         $this->assertSame('dibayar_ditahan', $pesanan->status);
         $this->assertSame(3, $produk->stok);
+    }
+
+    public function test_pembeli_tidak_bisa_melihat_pesanan_pembeli_lain(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pemilik = User::factory()->create();
+        $pembeliLain = User::factory()->create();
+        $pemilik->assignRole('pembeli');
+        $pembeliLain->assignRole('pembeli');
+
+        $kelompok = KelompokTani::factory()->create([
+            'status_verifikasi' => 'disetujui',
+        ]);
+        $pesanan = Pesanan::create([
+            'kode' => 'PJ-RAHASIA',
+            'user_id' => $pemilik->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'ongkir' => 0,
+            'alamat_kirim' => 'Alamat',
+            'status' => 'menunggu_pembayaran',
+        ]);
+
+        $this->actingAs($pembeliLain)
+            ->get('/pesanan/'.$pesanan->id)
+            ->assertForbidden();
+    }
+
+    public function test_keranjang_dengan_dua_kelompok_tani_ditolak_saat_checkout(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+
+        $kelompokPertama = KelompokTani::factory()->create(['status_verifikasi' => 'disetujui']);
+        $kelompokKedua = KelompokTani::factory()->create(['status_verifikasi' => 'disetujui']);
+        $komoditas = Komoditas::factory()->create();
+        $produkPertama = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompokPertama->id,
+            'komoditas_id' => $komoditas->id,
+        ]);
+        $produkKedua = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompokKedua->id,
+            'komoditas_id' => $komoditas->id,
+        ]);
+
+        $this->actingAs($pembeli)
+            ->post('/katalog/'.$produkPertama->id.'/keranjang', ['jumlah' => 1])
+            ->assertRedirect('/keranjang');
+        $this->actingAs($pembeli)
+            ->post('/katalog/'.$produkKedua->id.'/keranjang', ['jumlah' => 1])
+            ->assertRedirect()
+            ->assertSessionHasErrors('jumlah');
+
+        $this->assertDatabaseCount('keranjang_item', 1);
+    }
+
+    public function test_pembeli_dapat_membuat_dan_membalas_tiket(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+
+        $this->actingAs($pembeli)
+            ->post('/dukung', [
+                'kategori' => 'Pesanan',
+                'subjek' => 'Pesanan belum dikirim',
+            ])
+            ->assertRedirect('/dukung');
+
+        $tiket = Tiket::firstOrFail();
+
+        $this->actingAs($pembeli)
+            ->post('/dukung/tiket/'.$tiket->id.'/balasan', [
+                'isi' => 'Mohon informasi status pesanan.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('tiket_balasan', [
+            'tiket_id' => $tiket->id,
+            'user_id' => $pembeli->id,
+        ]);
+    }
+
+    public function test_pembeli_hanya_bisa_mengulas_item_setelah_diterima(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+        $pembeliLain = User::factory()->create();
+        $pembeliLain->assignRole('pembeli');
+
+        $kelompok = KelompokTani::factory()->create(['status_verifikasi' => 'disetujui']);
+        $komoditas = Komoditas::factory()->create();
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => $komoditas->id,
+        ]);
+        $pesanan = Pesanan::create([
+            'kode' => 'PJ-ULASAN',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'ongkir' => 0,
+            'alamat_kirim' => 'Alamat',
+            'status' => 'dikirim',
+        ]);
+        $item = PesananItem::create([
+            'pesanan_id' => $pesanan->id,
+            'produk_id' => $produk->id,
+            'jumlah' => 1,
+            'harga_satuan' => 10000,
+        ]);
+
+        $this->actingAs($pembeli)
+            ->post('/pesanan-item/'.$item->id.'/ulasan', [
+                'rating' => 5,
+                'isi' => 'Barang segar.',
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($pembeliLain)
+            ->post('/pesanan-item/'.$item->id.'/ulasan', [
+                'rating' => 4,
+            ])
+            ->assertForbidden();
+
+        $pesanan->update(['status' => 'diterima']);
+
+        $this->actingAs($pembeli)
+            ->post('/pesanan-item/'.$item->id.'/ulasan', [
+                'rating' => 5,
+                'isi' => 'Barang segar.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('ulasan', [
+            'pesanan_item_id' => $item->id,
+            'user_id' => $pembeli->id,
+            'rating' => 5,
+        ]);
+
+        $this->actingAs($pembeli)
+            ->post('/pesanan-item/'.$item->id.'/ulasan', [
+                'rating' => 4,
+            ])
+            ->assertStatus(422);
+
+        $this->get('/katalog/'.$produk->id)
+            ->assertOk()
+            ->assertSee('Barang segar');
+    }
+
+    public function test_alur_end_to_end_sampai_dana_diteruskan(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+        $petani = User::factory()->create();
+        $petani->assignRole('petani');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $kelompok = KelompokTani::factory()->create([
+            'user_id' => $petani->id,
+            'status_verifikasi' => 'disetujui',
+            'ongkir_manual' => 5000,
+        ]);
+        $komoditas = Komoditas::factory()->create();
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => $komoditas->id,
+            'harga_petani' => 10000,
+            'stok' => 3,
+        ]);
+
+        $this->actingAs($pembeli)
+            ->post('/katalog/'.$produk->id.'/keranjang', ['jumlah' => 1])
+            ->assertRedirect('/keranjang');
+
+        $this->actingAs($pembeli)
+            ->post('/checkout', [
+                'metode_pengiriman' => 'ekspedisi',
+                'alamat_kirim' => 'Jl. Pengujian 123',
+            ])
+            ->assertRedirect();
+
+        $pesanan = Pesanan::firstOrFail();
+        $gross = (string) $pesanan->total;
+        config(['services.midtrans.server_key' => 'test-server-key']);
+        $payload = [
+            'order_id' => $pesanan->kode,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'signature_key' => hash('sha512', $pesanan->kode.'200'.$gross.'test-server-key'),
+            'transaction_status' => 'settlement',
+            'transaction_id' => 'midtrans-e2e',
+        ];
+
+        $this->post('/midtrans/notifikasi', $payload)->assertOk();
+        $pesanan->refresh();
+        $produk->refresh();
+        $this->assertSame('dibayar_ditahan', $pesanan->status);
+        $this->assertSame(2, $produk->stok);
+
+        $this->actingAs($petani)
+            ->post('/pesanan/'.$pesanan->id.'/dikirim')
+            ->assertRedirect();
+        $pesanan->refresh();
+        $this->assertSame('dikirim', $pesanan->status);
+        $this->assertNotNull($pesanan->dikirim_pada);
+
+        $this->actingAs($pembeli)
+            ->post('/pesanan/'.$pesanan->id.'/terima')
+            ->assertRedirect();
+        $pesanan->refresh();
+        $this->assertSame('diterima', $pesanan->status);
+
+        $item = PesananItem::where('pesanan_id', $pesanan->id)->firstOrFail();
+        $this->actingAs($pembeli)
+            ->post('/pesanan-item/'.$item->id.'/ulasan', [
+                'rating' => 5,
+                'isi' => 'Pengujian end-to-end berhasil.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->post('/pesanan/'.$pesanan->id.'/teruskan-dana')
+            ->assertRedirect();
+        $pesanan->refresh();
+
+        $this->assertSame('dana_diteruskan', $pesanan->status);
+        $this->assertSame($admin->id, $pesanan->dana_diteruskan_oleh);
+        $this->assertNotNull($pesanan->dana_diteruskan_pada);
+        $this->assertDatabaseHas('ulasan', [
+            'pesanan_item_id' => $item->id,
+            'rating' => 5,
+        ]);
+    }
+
+    public function test_penerusan_dana_hanya_oleh_admin_setelah_pesanan_diterima(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $kelompok = KelompokTani::factory()->create();
+        $pesanan = Pesanan::create([
+            'kode' => 'PL-STATUS-UJI',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'status' => 'dikirim',
+        ]);
+
+        $this->actingAs($pembeli)
+            ->post('/pesanan/'.$pesanan->id.'/teruskan-dana')
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->post('/pesanan/'.$pesanan->id.'/teruskan-dana')
+            ->assertSessionHasErrors('pesanan');
+
+        $this->assertDatabaseHas('pesanan', [
+            'id' => $pesanan->id,
+            'status' => 'dikirim',
+            'dana_diteruskan_oleh' => null,
+            'dana_diteruskan_pada' => null,
+        ]);
+    }
+
+    public function test_admin_melihat_aksi_penerusan_dana_di_daftar_pesanan_filament(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $pembeli = User::factory()->create();
+        $kelompok = KelompokTani::factory()->create();
+        Pesanan::create([
+            'kode' => 'PL-FILAMENT-UJI',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'status' => 'diterima',
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/admin/pesanans')
+            ->assertOk()
+            ->assertSee('Teruskan dana');
+    }
+
+    public function test_pesanan_dikirim_di_auto_konfirmasi_setelah_tujuh_hari(): void
+    {
+        $pembeli = User::factory()->create();
+        $kelompok = KelompokTani::factory()->create();
+        $sudahWaktunya = Pesanan::create([
+            'kode' => 'PL-AUTO-DUE',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'status' => 'dikirim',
+            'dikirim_pada' => now()->subDays(7)->subSecond(),
+        ]);
+        $belumWaktunya = Pesanan::create([
+            'kode' => 'PL-AUTO-EARLY',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'status' => 'dikirim',
+            'dikirim_pada' => now()->subDays(7)->addSecond(),
+        ]);
+
+        $this->artisan('pesanan:auto-konfirmasi')
+            ->assertSuccessful();
+
+        $this->assertSame('diterima', $sudahWaktunya->fresh()->status);
+        $this->assertSame('dikirim', $belumWaktunya->fresh()->status);
+    }
+
+    public function test_auto_konfirmasi_menolak_batas_hari_yang_tidak_valid(): void
+    {
+        config(['pesanan.auto_konfirmasi_hari' => 0]);
+
+        $this->artisan('pesanan:auto-konfirmasi')
+            ->assertExitCode(1);
+    }
+
+    public function test_pengunjung_tanpa_login_diarahkan_ke_halaman_masuk(): void
+    {
+        $this->get('/keranjang')
+            ->assertRedirect('/masuk');
+    }
+
+    public function test_login_dibatasi_lima_per_menit(): void
+    {
+        $payload = [
+            'email' => 'gagal@example.test',
+            'password' => 'salah',
+        ];
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->from('/masuk')->post('/masuk', $payload)->assertRedirect('/masuk');
+        }
+
+        $this->post('/masuk', $payload)->assertStatus(429);
+    }
+
+    public function test_checkout_dibatasi_sepuluh_per_menit(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->actingAs($pembeli)
+                ->from('/checkout')
+                ->post('/checkout', [])
+                ->assertRedirect('/checkout');
+        }
+
+        $this->actingAs($pembeli)
+            ->post('/checkout', [])
+            ->assertStatus(429);
+    }
+
+    public function test_dokumen_pengajuan_petani_disimpan_di_disk_private(): void
+    {
+        $this->seed(RoleSeeder::class);
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $user = User::factory()->create();
+        $user->assignRole('pembeli');
+
+        $this->actingAs($user)
+            ->post('/petani-mitra/pengajuan', [
+                'nama' => 'Kelompok Uji',
+                'wilayah' => 'Bandung',
+                'alamat_titik_kumpul' => 'Balai desa',
+                'dokumen_verifikasi' => UploadedFile::fake()->create(
+                    'dokumen.pdf',
+                    100,
+                    'application/pdf',
+                ),
+            ])
+            ->assertRedirect();
+
+        $path = KelompokTani::where('user_id', $user->id)->value('dokumen_verifikasi');
+
+        $this->assertNotNull($path);
+        Storage::disk('local')->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
+    }
+
+    public function test_pengajuan_menolak_dokumen_dengan_tipe_yang_tidak_diizinkan(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('pembeli');
+
+        $this->actingAs($user)
+            ->from('/petani-mitra/pengajuan')
+            ->post('/petani-mitra/pengajuan', [
+                'nama' => 'Kelompok Uji',
+                'wilayah' => 'Bandung',
+                'alamat_titik_kumpul' => 'Balai desa',
+                'dokumen_verifikasi' => UploadedFile::fake()->create(
+                    'dokumen.php',
+                    100,
+                    'application/x-php',
+                ),
+            ])
+            ->assertRedirect('/petani-mitra/pengajuan')
+            ->assertSessionHasErrors('dokumen_verifikasi');
+
+        $this->assertDatabaseCount('kelompok_tani', 0);
+    }
+
+    public function test_produk_dari_kelompok_belum_disetujui_tidak_bisa_dilihat_atau_dimasukkan_keranjang(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+        $kelompok = KelompokTani::factory()->create(['status_verifikasi' => 'menunggu']);
+        $komoditas = Komoditas::factory()->create();
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => $komoditas->id,
+            'status' => 'aktif',
+        ]);
+
+        $this->get('/katalog/'.$produk->id)->assertNotFound();
+
+        $this->actingAs($pembeli)
+            ->post('/katalog/'.$produk->id.'/keranjang', ['jumlah' => 1])
+            ->assertRedirect()
+            ->assertSessionHasErrors('produk');
+
+        $this->assertDatabaseCount('keranjang_item', 0);
+    }
+
+    public function test_webhook_ditolak_jika_server_key_tidak_dikonfigurasi(): void
+    {
+        config(['services.midtrans.server_key' => null]);
+
+        $this->post('/midtrans/notifikasi', [])
+            ->assertStatus(503);
     }
 }

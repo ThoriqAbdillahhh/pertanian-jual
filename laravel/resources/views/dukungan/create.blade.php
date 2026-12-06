@@ -3,19 +3,34 @@
 @section('title', 'Hubungi Kami')
 
 @section('content')
-    <h1>Hubungi Kami</h1>
-    <p>Tiket dibuka 24 jam dan dijawab pada jam kerja.</p>
-    @if($jawabanFaq)
-        <p><strong>Jawaban FAQ:</strong> {{ $jawabanFaq->jawaban }}</p>
-    @endif
-    <form method="get">
-        <label>Periksa subjek FAQ<input name="subjek" value="{{ request('subjek') }}"></label>
-        <button type="submit">Cari jawaban</button>
-    </form>
-    <form method="post" action="{{ route('dukung.store') }}">
-        @csrf
-        <label>Kategori<input name="kategori" value="{{ old('kategori') }}" required></label>
-        <label>Subjek<input name="subjek" value="{{ old('subjek') }}" required></label>
-        <button type="submit">Buka tiket</button>
-    </form>
+    <header class="page-heading">
+        <p class="eyebrow">Kami siap membantu</p>
+        <h1>Hubungi Kami</h1>
+        <p>Tiket dibuka 24 jam dan dijawab pada jam kerja.</p>
+    </header>
+    <section class="page-panel">
+        @if($jawabanFaq)
+            <div class="status-message"><strong>Jawaban FAQ:</strong> {{ $jawabanFaq->jawaban }}</div>
+        @endif
+        <form method="get">
+            <label>Periksa subjek FAQ<input name="subjek" value="{{ request('subjek') }}"></label>
+            <button type="submit">Cari jawaban</button>
+        </form>
+        <form method="post" action="{{ route('dukung.store') }}">
+            @csrf
+            <label>Kategori<input name="kategori" value="{{ old('kategori') }}" required></label>
+            <label>Subjek<input name="subjek" value="{{ old('subjek') }}" required></label>
+            <button type="submit">Buka tiket</button>
+        </form>
+    </section>
+
+    <h2 class="section-title">Tiket Saya</h2>
+    @forelse($tiketSaya as $tiket)
+        <article class="cart-item">
+            <a href="{{ route('dukung.show', $tiket) }}"><strong>{{ $tiket->subjek }}</strong></a>
+            <span class="ticket-status">{{ $tiket->status }}</span>
+        </article>
+    @empty
+        <p class="empty-state">Belum ada tiket dukungan.</p>
+    @endforelse
 @endsection

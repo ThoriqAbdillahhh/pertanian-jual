@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Pesanan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PesananController extends Controller
@@ -13,7 +12,7 @@ class PesananController extends Controller
     public function show(Request $request, Pesanan $pesanan): View
     {
         abort_unless($pesanan->user_id === $request->user()->id, 403);
-        $pesanan->load(['item.produk', 'kelompokTani', 'pembayaran']);
+        $pesanan->load(['item.produk', 'item.ulasan', 'kelompokTani', 'pembayaran', 'penerusDana']);
 
         return view('pesanan.show', ['pesanan' => $pesanan]);
     }
@@ -23,8 +22,10 @@ class PesananController extends Controller
         abort_unless($request->user()->hasRole('petani'), 403);
         abort_unless($pesanan->kelompokTani->user_id === $request->user()->id, 403);
 
-        if ($pesanan->status === 'dibayar_ditahan') {
-            $pesanan->update(['status' => 'dikirim']);
+        if (! $pesanan->tandaiDikirim()) {
+            return back()->withErrors([
+                'pesanan' => 'Pesanan hanya dapat ditandai dikirim setelah pembayaran berhasil.',
+            ]);
         }
 
         return back()->with('success', 'Status pesanan diperbarui menjadi dikirim.');
@@ -45,13 +46,14 @@ class PesananController extends Controller
     {
         abort_unless($request->user()->hasRole('admin'), 403);
 
-        if ($pesanan->status === 'diterima') {
-            DB::table('pesanan')->where('id', $pesanan->id)->update([
-                'status' => 'dana_diteruskan',
-                'updated_at' => now(),
+        $diteruskan = $pesanan->teruskanDanaOleh($request->user());
+
+        if (! $diteruskan) {
+            return back()->withErrors([
+                'pesanan' => 'Dana hanya dapat diteruskan setelah pesanan diterima.',
             ]);
         }
 
-        return back()->with('success', 'Dana telah ditandai diteruskan.');
+        return back()->with('success', 'Penerusan dana berhasil dicatat.');
     }
 }

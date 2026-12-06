@@ -1,41 +1,156 @@
-# Pertanian Jual
+# Panduan Pengembangan Lokal
 
-Marketplace hasil pertanian dengan komparasi harga petani dan pasar.
+Panduan ini untuk menjalankan PanenLangsung di Windows menggunakan Laragon. Aplikasi Laravel mengelola seluruh skema database; ingestor Rust hanya membaca komoditas dan menulis harga pasar.
 
-## Setup lokal
+## Prasyarat
 
-1. Jalankan Laragon dan aktifkan MySQL.
-2. Salin `.env.example` menjadi `.env`, lalu isi `APP_KEY`, database, dan kunci Midtrans sandbox.
-3. Jalankan:
+- Laragon dengan MySQL aktif.
+- PHP 8.3 atau lebih baru; aktifkan ekstensi `pdo_mysql` untuk aplikasi dan `pdo_sqlite` serta `sqlite3` untuk test.
+- Composer.
+- Node.js dan npm yang kompatibel dengan Vite 8.
+- Rust toolchain (`rustup`, `cargo`) jika akan menjalankan ingestor.
+
+## Menyiapkan Laravel
+
+Buat database kosong bernama `pertanian` melalui Laragon atau MySQL. Buka PowerShell di folder `laravel/`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Ubah nilai berikut di `laravel/.env` agar sesuai dengan MySQL lokal Laragon. Contoh username `root` dan password kosong hanya cocok bila konfigurasi Laragon Anda memang demikian.
+
+```dotenv
+APP_NAME=PanenLangsung
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=pertanian
+DB_USERNAME=root
+DB_PASSWORD=
+
+FILESYSTEM_DISK=local
+MAIL_MAILER=log
+MIDTRANS_SERVER_KEY=
+MIDTRANS_CLIENT_KEY=
+MIDTRANS_IS_PRODUCTION=false
+```
+
+`APP_DEBUG=true` hanya untuk mesin lokal. Jangan gunakan nilai tersebut di server publik. Isi Midtrans dengan kredensial sandbox dari dashboard Midtrans jika diperlukan; jangan masukkan kredensial ke Git.
+
+`PESANAN_AUTO_KONFIRMASI_HARI` menentukan berapa hari setelah petani menandai pesanan dikirim, pesanan otomatis dianggap diterima. Nilai bawaan adalah 7 hari.
+
+Lanjutkan instalasi dan migrasi:
 
 ```powershell
 composer install
 php artisan key:generate
-php artisan migrate
-php artisan db:seed
+php artisan migrate --seed
 php artisan storage:link
 npm install
 npm run build
 php artisan serve
 ```
 
-Filament admin tersedia di `/admin` dan panel petani di `/petani`.
+Buka `http://127.0.0.1:8000`. Jika ingin hot reload aset, jalankan `npm run dev` di terminal kedua. `php artisan migrate --seed` membuat role, halaman hukum, dan data demo; jalankan seeder pada database kosong karena seeder demo bukan untuk dijalankan berulang kali.
 
-## Setup Rust
+### Akun panel
 
-Salin `rust/.env.example` menjadi `rust/.env`, isi `DATABASE_URL`, `HARGA_PASAR_API_URL`, dan kunci bila diperlukan, lalu:
+- Panel admin: `/admin`.
+- Panel petani: `/petani`.
+- Seeder menyediakan akun demo petani `petani@example.test` dengan password factory `password`. Ganti/hapus akun demo sebelum memakai data selain lokal.
+- Seeder tidak membuat akun admin. Buat user Filament, lalu beri role admin:
 
 ```powershell
-cd rust
+php artisan make:filament-user --panel=admin
+php artisan tinker
+```
+
+Di Tinker, cari user berdasarkan email yang baru dibuat dan beri role:
+
+```php
+$user = App\Models\User::where('email', 'admin@example.test')->firstOrFail();
+$user->assignRole('admin');
+```
+
+Ganti alamat contoh dengan email admin yang Anda masukkan. Keluar dari Tinker dengan `exit`.
+
+## Menjalankan test dan audit
+
+Jalankan perintah dari folder `laravel/`:
+
+```powershell
+php artisan test --compact
+vendor/bin/pint --dirty --format agent
+composer audit
+```
+
+PHPUnit memakai SQLite in-memory sesuai `phpunit.xml`, sehingga ekstensi `pdo_sqlite` dan `sqlite3` perlu aktif meskipun aplikasi lokal menggunakan MySQL.
+
+## Menjalankan Rust price ingestor
+
+Ingestor dijalankan satu kali lalu berhenti. Laravel tetap menjadi satu-satunya pemilik migration. Dari folder `rust/`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Isi `rust/.env`:
+
+```dotenv
+DATABASE_URL=mysql://root:@127.0.0.1:3306/pertanian
+HARGA_PASAR_API_URL=
+HARGA_PASAR_API_KEY=
+```
+
+URL database mengikuti format MySQL. Jika username, password, atau nama database mengandung karakter khusus, encode karakter tersebut sesuai format URL. Untuk penggunaan yang lebih aman, buat akun database khusus dengan izin `SELECT` pada `komoditas` dan `INSERT`/`UPDATE` pada `harga_pasar`; jangan beri akses migration, penghapusan data, atau perubahan tabel.
+
+**Penting:** endpoint harga pada contoh konfigurasi belum diverifikasi sebagai API publik yang stabil, termasuk metode request dan bentuk responsnya. Jangan menjalankan ingestor dengan endpoint yang belum dikonfirmasi. Isi `HARGA_PASAR_API_URL` hanya setelah sumber, format respons, satuan harga, dan izin penggunaannya diverifikasi. Harga pasar masih dapat dimasukkan manual oleh admin sebagai fallback.
+
+Jika endpoint sudah dikonfirmasi dan `rust/.env` sudah diisi:
+
+```powershell
 cargo run
 ```
 
-## Test
+Ingestor membaca komoditas aktif yang memiliki `kode_sumber_harga`, mencoba ulang kegagalan beberapa kali, kemudian mencatat harga ke `harga_pasar`. Ia tidak membuat atau mengubah skema database.
+
+### Jadwal harian Windows
+
+Laravel perlu menjalankan scheduler untuk auto-konfirmasi pesanan:
+
+1. Di Windows Task Scheduler, buat task yang berjalan setiap menit.
+2. Pilih `php.exe` Laragon sebagai program, isi argumen `artisan schedule:run`.
+3. Isi **Start in** dengan path absolut ke folder `laravel/`.
+4. Verifikasi task dengan `php artisan schedule:list`; perintah `php artisan pesanan:auto-konfirmasi` dapat dijalankan manual untuk uji lokal.
+
+Rust price ingestor berjalan sebagai task terpisah:
+
+Untuk menjalankan sekali sehari, gunakan Windows Task Scheduler:
+
+1. Buka **Task Scheduler** dan buat task dengan trigger harian.
+2. Pada action **Start a program**, pilih `cargo.exe` (gunakan `where.exe cargo` untuk menemukan lokasinya).
+3. Isi **Add arguments** dengan `run --release`.
+4. Isi **Start in** dengan path absolut ke folder `rust/` di repo, agar `dotenvy` menemukan `rust/.env`.
+5. Jalankan task dengan akun Windows yang dapat membaca `.env` dan mengakses MySQL lokal.
+
+Jangan menjadwalkan ingestor sebelum endpoint harga diverifikasi.
+
+Untuk memeriksa dependensi Rust:
 
 ```powershell
-cd laravel
-php artisan test
-
-cd ..\rust
 cargo test
+cargo audit
 ```
+
+`cargo audit` adalah tool terpisah; pasang sekali dengan `cargo install cargo-audit --locked` bila belum tersedia.
+
+## Batas integrasi saat ini
+
+- Midtrans Snap belum membuat transaksi atau mengalihkan pembeli ke halaman pembayaran. Route notifikasi hanya memproses webhook bertanda tangan; jangan menganggap checkout lokal sebagai pembayaran sandbox end-to-end.
+- Sumber harga otomatis belum siap dipakai sebelum endpoint resmi dan format responsnya diverifikasi.
+- Proyek ini ditujukan untuk pengembangan lokal, bukan deployment produksi.

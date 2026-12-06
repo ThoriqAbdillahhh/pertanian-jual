@@ -21,4 +21,9 @@ class Tiket extends Model
     {
         return $this->hasMany(TiketBalasan::class, 'tiket_id');
     }
+
+    public function pesanan(): BelongsTo
+    {
+        return $this->belongsTo(Pesanan::class, 'pesanan_id');
+    }
 }
