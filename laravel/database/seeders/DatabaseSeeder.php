@@ -15,6 +15,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(RoleSeeder::class);
+        $this->call(HalamanStatisSeeder::class);
+        $this->call(DataDemoSeeder::class);
+
         // User::factory(10)->create();
 
         User::factory()->create([

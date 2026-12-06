@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Pesanan;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+class PesananController extends Controller
+{
+    public function show(Request $request, Pesanan $pesanan): View
+    {
+        abort_unless($pesanan->user_id === $request->user()->id, 403);
+        $pesanan->load(['item.produk', 'kelompokTani', 'pembayaran']);
+
+        return view('pesanan.show', ['pesanan' => $pesanan]);
+    }
+
+    public function dikirim(Request $request, Pesanan $pesanan): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('petani'), 403);
+        abort_unless($pesanan->kelompokTani->user_id === $request->user()->id, 403);
+
+        if ($pesanan->status === 'dibayar_ditahan') {
+            $pesanan->update(['status' => 'dikirim']);
+        }
+
+        return back()->with('success', 'Status pesanan diperbarui menjadi dikirim.');
+    }
+
+    public function terima(Request $request, Pesanan $pesanan): RedirectResponse
+    {
+        abort_unless($pesanan->user_id === $request->user()->id, 403);
+
+        if ($pesanan->status === 'dikirim') {
+            $pesanan->update(['status' => 'diterima']);
+        }
+
+        return back()->with('success', 'Barang telah diterima.');
+    }
+
+    public function teruskanDana(Request $request, Pesanan $pesanan): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        if ($pesanan->status === 'diterima') {
+            DB::table('pesanan')->where('id', $pesanan->id)->update([
+                'status' => 'dana_diteruskan',
+                'updated_at' => now(),
+            ]);
+        }
+
+        return back()->with('success', 'Dana telah ditandai diteruskan.');
+    }
+}

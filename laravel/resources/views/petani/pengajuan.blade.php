@@ -1,0 +1,20 @@
+@extends('layouts.publik')
+
+@section('title', 'Pengajuan Petani Mitra')
+
+@section('content')
+    <h1>Pengajuan Petani Mitra</h1>
+    @if($pengajuan)
+        <p>Status: <strong>{{ ucfirst($pengajuan->status_verifikasi) }}</strong></p>
+        @if($pengajuan->catatan_admin)<p>Catatan admin: {{ $pengajuan->catatan_admin }}</p>@endif
+    @endif
+    <form method="post" action="{{ route('petani.pengajuan.store') }}" enctype="multipart/form-data">
+        @csrf
+        <label>Nama kelompok tani<input name="nama" value="{{ old('nama', $pengajuan->nama ?? '') }}" required></label>
+        <label>Wilayah<input name="wilayah" value="{{ old('wilayah', $pengajuan->wilayah ?? '') }}" required></label>
+        <label>Alamat titik kumpul<textarea name="alamat_titik_kumpul" required>{{ old('alamat_titik_kumpul', $pengajuan->alamat_titik_kumpul ?? '') }}</textarea></label>
+        <label>Dokumen verifikasi (PDF/JPG/PNG, maks. 5 MB)<input type="file" name="dokumen_verifikasi" accept=".pdf,.jpg,.jpeg,.png" required></label>
+        <button type="submit">Kirim pengajuan</button>
+    </form>
+    @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+@endsection
