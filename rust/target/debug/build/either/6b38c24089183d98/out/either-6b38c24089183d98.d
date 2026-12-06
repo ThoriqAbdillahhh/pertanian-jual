@@ -1,0 +1,11 @@
+Q:\laragon\www\pertaniann\rust\target\debug\build\either/6b38c24089183d98\out\either-6b38c24089183d98.d: C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\lib.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged_optional.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\iterator.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\into_either.rs
+
+Q:\laragon\www\pertaniann\rust\target\debug\build\either/6b38c24089183d98\out\libeither-6b38c24089183d98.rlib: C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\lib.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged_optional.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\iterator.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\into_either.rs
+
+Q:\laragon\www\pertaniann\rust\target\debug\build\either/6b38c24089183d98\out\libeither-6b38c24089183d98.rmeta: C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\lib.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged_optional.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\iterator.rs C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\into_either.rs
+
+C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\lib.rs:
+C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged.rs:
+C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\serde_untagged_optional.rs:
+C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\iterator.rs:
+C:\Users\thori\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\either-1.19.0\src\into_either.rs:
