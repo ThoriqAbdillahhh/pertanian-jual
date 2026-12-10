@@ -34,6 +34,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
     Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
     Route::get('/pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
+    Route::post('/pesanan/{pesanan}/bayar', [PesananController::class, 'bayar'])->middleware('throttle:10,1')->name('pesanan.bayar');
     Route::post('/pesanan/{pesanan}/dikirim', [PesananController::class, 'dikirim'])->name('pesanan.dikirim');
     Route::post('/pesanan/{pesanan}/terima', [PesananController::class, 'terima'])->name('pesanan.terima');
     Route::post('/pesanan/{pesanan}/teruskan-dana', [PesananController::class, 'teruskanDana'])->name('pesanan.teruskan-dana');

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pesanan;
+use App\Services\MidtransSnapService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use RuntimeException;
 
 class PesananController extends Controller
 {
@@ -15,6 +17,17 @@ class PesananController extends Controller
         $pesanan->load(['item.produk', 'item.ulasan', 'kelompokTani', 'pembayaran', 'penerusDana']);
 
         return view('pesanan.show', ['pesanan' => $pesanan]);
+    }
+
+    public function bayar(Request $request, Pesanan $pesanan, MidtransSnapService $midtrans): RedirectResponse
+    {
+        abort_unless($pesanan->user_id === $request->user()->id, 403);
+
+        try {
+            return redirect()->away($midtrans->createOrReuse($pesanan));
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['pembayaran' => $exception->getMessage()]);
+        }
     }
 
     public function dikirim(Request $request, Pesanan $pesanan): RedirectResponse

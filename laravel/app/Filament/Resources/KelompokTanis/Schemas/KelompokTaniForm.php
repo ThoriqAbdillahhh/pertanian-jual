@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\KelompokTanis\Schemas;
 
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
 
 class KelompokTaniForm
@@ -23,6 +23,12 @@ class KelompokTaniForm
                 Textarea::make('alamat_titik_kumpul')
                     ->required()
                     ->columnSpanFull(),
+                TextInput::make('ongkir_manual')
+                    ->label('Tarif ekspedisi manual (Rp)')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->required(),
                 Select::make('status_verifikasi')
                     ->required()
                     ->options([

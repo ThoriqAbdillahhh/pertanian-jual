@@ -40,9 +40,13 @@ MIDTRANS_CLIENT_KEY=
 MIDTRANS_IS_PRODUCTION=false
 ```
 
-`APP_DEBUG=true` hanya untuk mesin lokal. Jangan gunakan nilai tersebut di server publik. Isi Midtrans dengan kredensial sandbox dari dashboard Midtrans jika diperlukan; jangan masukkan kredensial ke Git.
+`APP_DEBUG=true` hanya untuk mesin lokal. Jangan gunakan nilai tersebut di server publik. Isi `MIDTRANS_SERVER_KEY` dengan server key sandbox dari dashboard Midtrans untuk mengaktifkan Snap; jangan masukkan kredensial ke Git. Checkout akan membuat sesi Snap dan mengalihkan pembeli ke halaman pembayaran sandbox. Jika pembuatan sesi gagal, pesanan tetap tersimpan dan pembeli dapat mencoba lagi dari halaman detail pesanan.
+
+Atur URL notifikasi pembayaran di dashboard Midtrans ke `https://<domain-yang-dapat-diakses>/midtrans/notifikasi`. Untuk pengujian lokal, server Laragon harus dapat dijangkau dari Midtrans melalui tunnel HTTPS. Webhook memverifikasi signature dan jumlah pembayaran sebelum mengubah status pesanan atau stok. Tanpa kredensial sandbox dan URL webhook yang dapat dijangkau, checkout tidak dapat diuji end-to-end.
 
 `PESANAN_AUTO_KONFIRMASI_HARI` menentukan berapa hari setelah petani menandai pesanan dikirim, pesanan otomatis dianggap diterima. Nilai bawaan adalah 7 hari.
+
+`STOK_MENIPIS_AMBANG` mengatur batas stok yang memicu peringatan database kepada pemilik kelompok tani saat pembayaran menurunkan stok melewati batas tersebut. Nilai bawaan adalah 5 unit; notifikasi tampil di panel `/petani`.
 
 Lanjutkan instalasi dan migrasi:
 
@@ -151,6 +155,6 @@ cargo audit
 
 ## Batas integrasi saat ini
 
-- Midtrans Snap belum membuat transaksi atau mengalihkan pembeli ke halaman pembayaran. Route notifikasi hanya memproses webhook bertanda tangan; jangan menganggap checkout lokal sebagai pembayaran sandbox end-to-end.
+- Integrasi Snap sudah membuat sesi dan mengalihkan ke halaman sandbox, tetapi belum diverifikasi terhadap akun Midtrans proyek ini karena kredensial sandbox belum tersedia. Status `dibayar_ditahan` adalah status aplikasi; Midtrans Snap standar bukan layanan escrow dan tidak otomatis menahan atau meneruskan dana ke rekening petani.
 - Sumber harga otomatis belum siap dipakai sebelum endpoint resmi dan format responsnya diverifikasi.
 - Proyek ini ditujukan untuk pengembangan lokal, bukan deployment produksi.

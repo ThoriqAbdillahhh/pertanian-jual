@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Models\Produk;
+use Filament\Notifications\Notification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class MidtransWebhookController extends Controller
             'gross_amount' => ['required', 'string', 'max:20', 'regex:/\A\d{1,15}(?:\.\d{1,2})?\z/'],
             'signature_key' => ['required', 'string', 'regex:/\A[a-f0-9]{128}\z/i'],
             'transaction_status' => ['required', 'string', 'in:capture,settlement,pending,cancel,deny,expire'],
+            'fraud_status' => ['nullable', 'string', 'in:accept,challenge,deny'],
             'transaction_id' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -63,14 +65,17 @@ class MidtransWebhookController extends Controller
                 return 'duplicate';
             }
 
-            $isPaid = in_array($data['transaction_status'], ['capture', 'settlement'], true);
+            $isPaid = $data['transaction_status'] === 'settlement'
+                || ($data['transaction_status'] === 'capture' && ($data['fraud_status'] ?? null) === 'accept');
             if ($isPaid && $pesanan->status !== 'menunggu_pembayaran') {
                 return 'conflict';
             }
 
+            $isDeniedCapture = $data['transaction_status'] === 'capture'
+                && ($data['fraud_status'] ?? null) === 'deny';
             $pembayaran->update([
                 'referensi' => $data['transaction_id'] ?? null,
-                'status' => $isPaid ? 'settlement' : $data['transaction_status'],
+                'status' => $isPaid ? 'settlement' : ($isDeniedCapture ? 'deny' : ($data['fraud_status'] ?? $data['transaction_status'])),
                 'payload' => $data,
                 'dibayar_pada' => $isPaid ? now() : null,
             ]);
@@ -81,13 +86,29 @@ class MidtransWebhookController extends Controller
                     if ($produk->stok < $item->jumlah) {
                         throw new \RuntimeException('Stok berubah tidak mencukupi.');
                     }
+                    $stokSebelumnya = $produk->stok;
                     $produk->decrement('stok', $item->jumlah);
+                    $stokTersisa = $stokSebelumnya - $item->jumlah;
+                    $ambangMenipis = config('stok.menipis_ambang');
+
+                    if ($stokSebelumnya > $ambangMenipis && $stokTersisa <= $ambangMenipis) {
+                        $kelompok = $produk->kelompokTani()->with('pemilik')->firstOrFail();
+                        $pemilik = $kelompok->pemilik;
+
+                        if ($pemilik) {
+                            Notification::make()
+                                ->title('Stok produk menipis')
+                                ->body("Stok {$produk->nama} tersisa {$stokTersisa} {$produk->komoditas->satuan}.")
+                                ->warning()
+                                ->sendToDatabase($pemilik);
+                        }
+                    }
                 }
                 $pesanan->update(['status' => 'dibayar_ditahan']);
             }
 
             if (
-                in_array($data['transaction_status'], ['cancel', 'deny', 'expire'], true)
+                (in_array($data['transaction_status'], ['cancel', 'deny', 'expire'], true) || $isDeniedCapture)
                 && $pesanan->status === 'menunggu_pembayaran'
             ) {
                 $pesanan->update(['status' => 'dibatalkan']);

@@ -6,6 +6,7 @@ use App\Models\HalamanStatis;
 use App\Models\HargaPasar;
 use App\Models\KelompokTani;
 use App\Models\Komoditas;
+use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Models\PesananItem;
 use App\Models\Produk;
@@ -14,7 +15,10 @@ use App\Models\User;
 use Database\Seeders\HalamanStatisSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -468,6 +472,331 @@ class TatananFondasiTest extends TestCase
             ->get('/admin/pesanans')
             ->assertOk()
             ->assertSee('Teruskan dana');
+    }
+
+    public function test_panel_petani_mengelola_produk_milik_kelompoknya_saja(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $petani = User::factory()->create();
+        $petani->assignRole('petani');
+        $kelompokPetani = KelompokTani::factory()->create([
+            'user_id' => $petani->id,
+            'status_verifikasi' => 'disetujui',
+        ]);
+        $kelompokLain = KelompokTani::factory()->create([
+            'status_verifikasi' => 'disetujui',
+        ]);
+        $komoditas = Komoditas::factory()->create();
+        $produkPetani = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompokPetani->id,
+            'komoditas_id' => $komoditas->id,
+            'nama' => 'Produk Milik Petani',
+        ]);
+        $produkPetaniLain = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompokLain->id,
+            'komoditas_id' => $komoditas->id,
+            'nama' => 'Produk Milik Petani Lain',
+        ]);
+
+        $this->assertTrue(Gate::forUser($petani)->allows('update', $produkPetani));
+        $this->assertFalse(Gate::forUser($petani)->allows('update', $produkPetaniLain));
+
+        $this->actingAs($petani)
+            ->get('/petani/produks')
+            ->assertOk()
+            ->assertSee('Produk Milik Petani')
+            ->assertDontSee('Produk Milik Petani Lain');
+
+        $this->actingAs($petani)
+            ->get('/petani/produks/create')
+            ->assertOk()
+            ->assertSee('Harga jual petani');
+
+        $this->actingAs($petani)
+            ->get('/petani/produks/'.$produkPetaniLain->id.'/edit')
+            ->assertNotFound();
+    }
+
+    public function test_panel_petani_memantau_pesanan_kelompoknya_saja(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $petani = User::factory()->create();
+        $petani->assignRole('petani');
+        $kelompokPetani = KelompokTani::factory()->create(['user_id' => $petani->id]);
+        $kelompokLain = KelompokTani::factory()->create();
+        $pembeli = User::factory()->create();
+        $pesananPetani = Pesanan::create([
+            'kode' => 'PJ-PESANAN-PETANI',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompokPetani->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'status' => 'dibayar_ditahan',
+        ]);
+        Pesanan::create([
+            'kode' => 'PJ-PESANAN-ORANG-LAIN',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompokLain->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'status' => 'dibayar_ditahan',
+        ]);
+
+        $this->actingAs($petani)
+            ->get('/petani/pesanan-masuk')
+            ->assertOk()
+            ->assertSee('PJ-PESANAN-PETANI')
+            ->assertSee('Tandai dikirim')
+            ->assertDontSee('PJ-PESANAN-ORANG-LAIN');
+
+        $this->assertTrue($pesananPetani->tandaiDikirim());
+        $this->assertSame('dikirim', $pesananPetani->fresh()->status);
+    }
+
+    public function test_checkout_menghitung_pesanan_menunggu_sebagai_reservasi_stok(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $kelompok = KelompokTani::factory()->create(['status_verifikasi' => 'disetujui']);
+        $komoditas = Komoditas::factory()->create();
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => $komoditas->id,
+            'stok' => 5,
+        ]);
+        $pembeliSatu = User::factory()->create();
+        $pembeliSatu->assignRole('pembeli');
+        $pembeliDua = User::factory()->create();
+        $pembeliDua->assignRole('pembeli');
+
+        $this->actingAs($pembeliSatu)
+            ->post('/katalog/'.$produk->id.'/keranjang', ['jumlah' => 3])
+            ->assertRedirect('/keranjang');
+        $this->post('/checkout', [
+            'metode_pengiriman' => 'ekspedisi',
+            'alamat_kirim' => 'Alamat pembeli satu',
+        ])->assertRedirect();
+
+        $this->actingAs($pembeliDua)
+            ->post('/katalog/'.$produk->id.'/keranjang', ['jumlah' => 3])
+            ->assertRedirect('/keranjang');
+        $this->post('/checkout', [
+            'metode_pengiriman' => 'ekspedisi',
+            'alamat_kirim' => 'Alamat pembeli dua',
+        ])->assertStatus(422);
+
+        $this->assertSame(1, Pesanan::where('status', 'menunggu_pembayaran')->count());
+    }
+
+    public function test_checkout_membuat_snap_dan_pembeli_dapat_melanjutkan_sesi_yang_sama(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+        $kelompok = KelompokTani::factory()->create([
+            'status_verifikasi' => 'disetujui',
+            'ongkir_manual' => 5000,
+        ]);
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => Komoditas::factory()->create()->id,
+            'harga_petani' => 10000,
+        ]);
+        config(['services.midtrans.server_key' => 'sandbox-server-key']);
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-token-uji',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v3/redirection/snap-token-uji',
+            ], 201),
+        ]);
+
+        $this->actingAs($pembeli)
+            ->post('/katalog/'.$produk->id.'/keranjang', ['jumlah' => 2])
+            ->assertRedirect('/keranjang');
+
+        $this->post('/checkout', [
+            'metode_pengiriman' => 'ekspedisi',
+            'alamat_kirim' => 'Alamat pembeli',
+        ])->assertRedirect('https://app.sandbox.midtrans.com/snap/v3/redirection/snap-token-uji');
+
+        $pesanan = Pesanan::firstOrFail();
+        $this->get('/pesanan/'.$pesanan->id)
+            ->assertOk()
+            ->assertSee('Lanjutkan pembayaran');
+
+        $this->post('/pesanan/'.$pesanan->id.'/bayar')
+            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v3/redirection/snap-token-uji');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://app.sandbox.midtrans.com/snap/v1/transactions'
+            && $request['transaction_details']['gross_amount'] === 25000
+            && collect($request['item_details'])->sum(fn (array $item) => $item['price'] * $item['quantity']) === 25000
+            && $request['callbacks']['finish'] === route('pesanan.show', $pesanan)
+            && $request->hasHeader('Authorization', 'Basic '.base64_encode('sandbox-server-key:')));
+        $this->assertSame('snap-token-uji', $pesanan->pembayaran->fresh()->referensi);
+    }
+
+    public function test_pembeli_lain_tidak_dapat_meminta_sesi_snap_pesanan(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pemilik = User::factory()->create();
+        $pembeliLain = User::factory()->create();
+        $kelompok = KelompokTani::factory()->create();
+        $pesanan = Pesanan::create([
+            'kode' => 'PJ-ORDER-PRIBADI',
+            'user_id' => $pemilik->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'self_pickup',
+            'status' => 'menunggu_pembayaran',
+        ]);
+        Pembayaran::create([
+            'pesanan_id' => $pesanan->id,
+            'gateway' => 'midtrans',
+            'status' => 'menunggu',
+        ]);
+
+        $this->actingAs($pembeliLain)
+            ->post('/pesanan/'.$pesanan->id.'/bayar')
+            ->assertForbidden();
+    }
+
+    public function test_checkout_menampilkan_gagal_gateway_dan_mempertahankan_pesanan_untuk_dicoba_lagi(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $pembeli = User::factory()->create();
+        $pembeli->assignRole('pembeli');
+        $kelompok = KelompokTani::factory()->create(['status_verifikasi' => 'disetujui']);
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => Komoditas::factory()->create()->id,
+        ]);
+        config(['services.midtrans.server_key' => 'sandbox-server-key']);
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'error_messages' => ['Unauthorized'],
+            ], 401),
+        ]);
+
+        $this->actingAs($pembeli)
+            ->post('/katalog/'.$produk->id.'/keranjang', ['jumlah' => 1])
+            ->assertRedirect('/keranjang');
+        $this->post('/checkout', [
+            'metode_pengiriman' => 'self_pickup',
+        ])->assertRedirect();
+
+        $pesanan = Pesanan::firstOrFail();
+        $this->get('/pesanan/'.$pesanan->id)
+            ->assertOk()
+            ->assertSee('Transaksi pembayaran gagal disiapkan')
+            ->assertSee('Lanjutkan pembayaran');
+
+        $this->assertSame('menunggu_pembayaran', $pesanan->fresh()->status);
+        $this->assertSame('menunggu', $pesanan->pembayaran->status);
+    }
+
+    public function test_capture_midtrans_harus_disetujui_sebelum_stok_dikurangi(): void
+    {
+        $kelompok = KelompokTani::factory()->create();
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => Komoditas::factory()->create()->id,
+            'stok' => 4,
+        ]);
+        $pesanan = Pesanan::create([
+            'kode' => 'PJ-CAPTURE-UJI',
+            'user_id' => User::factory()->create()->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'self_pickup',
+            'status' => 'menunggu_pembayaran',
+        ]);
+        PesananItem::create([
+            'pesanan_id' => $pesanan->id,
+            'produk_id' => $produk->id,
+            'jumlah' => 1,
+            'harga_satuan' => 10000,
+        ]);
+        Pembayaran::create([
+            'pesanan_id' => $pesanan->id,
+            'gateway' => 'midtrans',
+            'status' => 'menunggu',
+        ]);
+        config(['services.midtrans.server_key' => 'test-server-key']);
+        $gross = (string) $pesanan->total;
+        $payload = [
+            'order_id' => $pesanan->kode,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'signature_key' => hash('sha512', $pesanan->kode.'200'.$gross.'test-server-key'),
+            'transaction_status' => 'capture',
+            'fraud_status' => 'challenge',
+            'transaction_id' => 'midtrans-capture-uji',
+        ];
+
+        $this->post('/midtrans/notifikasi', $payload)->assertOk();
+        $this->assertSame('menunggu_pembayaran', $pesanan->fresh()->status);
+        $this->assertSame(4, $produk->fresh()->stok);
+
+        $payload['fraud_status'] = 'accept';
+        $this->post('/midtrans/notifikasi', $payload)->assertOk();
+        $this->assertSame('dibayar_ditahan', $pesanan->fresh()->status);
+        $this->assertSame(3, $produk->fresh()->stok);
+    }
+
+    public function test_pembayaran_memberi_notifikasi_ketika_stok_melewati_ambang_menipis(): void
+    {
+        $petani = User::factory()->create();
+        $kelompok = KelompokTani::factory()->create(['user_id' => $petani->id]);
+        $komoditas = Komoditas::factory()->create(['satuan' => 'kg']);
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => $komoditas->id,
+            'nama' => 'Cabai Uji',
+            'stok' => 6,
+        ]);
+        $pembeli = User::factory()->create();
+        $pesanan = Pesanan::create([
+            'kode' => 'PJ-STOK-MENIPIS',
+            'user_id' => $pembeli->id,
+            'kelompok_tani_id' => $kelompok->id,
+            'total' => 10000,
+            'metode_pengiriman' => 'ekspedisi',
+            'status' => 'menunggu_pembayaran',
+        ]);
+        PesananItem::create([
+            'pesanan_id' => $pesanan->id,
+            'produk_id' => $produk->id,
+            'jumlah' => 1,
+            'harga_satuan' => 10000,
+        ]);
+        Pembayaran::create([
+            'pesanan_id' => $pesanan->id,
+            'gateway' => 'midtrans',
+            'status' => 'menunggu',
+        ]);
+        config([
+            'services.midtrans.server_key' => 'test-server-key',
+            'stok.menipis_ambang' => 5,
+        ]);
+        $gross = (string) $pesanan->total;
+        $payload = [
+            'order_id' => $pesanan->kode,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'signature_key' => hash('sha512', $pesanan->kode.'200'.$gross.'test-server-key'),
+            'transaction_status' => 'settlement',
+            'transaction_id' => 'midtrans-stok-menipis',
+        ];
+
+        $this->post('/midtrans/notifikasi', $payload)->assertOk();
+        $this->post('/midtrans/notifikasi', $payload)->assertOk();
+
+        $this->assertSame(5, $produk->fresh()->stok);
+        $notification = $petani->notifications()->firstOrFail();
+        $this->assertSame('Stok produk menipis', $notification->data['title']);
+        $this->assertSame(1, $petani->notifications()->count());
     }
 
     public function test_pesanan_dikirim_di_auto_konfirmasi_setelah_tujuh_hari(): void

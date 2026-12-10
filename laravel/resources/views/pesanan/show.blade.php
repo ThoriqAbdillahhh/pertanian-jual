@@ -8,7 +8,16 @@
         <h1>Pesanan {{ $pesanan->kode }}</h1>
     </header>
     <section class="page-panel">
+        @if($errors->has('pembayaran'))
+            <p role="alert">{{ $errors->first('pembayaran') }}</p>
+        @endif
         <p>Total: <strong>Rp {{ number_format($pesanan->total, 0, ',', '.') }}</strong></p>
+        @if($pesanan->status === 'menunggu_pembayaran')
+            <form method="post" action="{{ route('pesanan.bayar', $pesanan) }}">
+                @csrf
+                <button type="submit">Lanjutkan pembayaran</button>
+            </form>
+        @endif
         @if($pesanan->status === 'dana_diteruskan')
             <p class="status-message">
                 Dana diteruskan oleh {{ $pesanan->penerusDana->name }}

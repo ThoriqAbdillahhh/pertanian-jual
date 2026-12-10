@@ -8,11 +8,13 @@ use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Models\PesananItem;
 use App\Models\Produk;
+use App\Services\MidtransSnapService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use RuntimeException;
 
 class CheckoutController extends Controller
 {
@@ -39,7 +41,7 @@ class CheckoutController extends Controller
         return view('checkout.create', compact('items', 'kelompok', 'subtotal'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MidtransSnapService $midtrans): RedirectResponse
     {
         $data = $request->validate([
             'metode_pengiriman' => ['required', 'in:ekspedisi,self_pickup'],
@@ -71,7 +73,14 @@ class CheckoutController extends Controller
 
             foreach ($items as $item) {
                 $produk = Produk::lockForUpdate()->findOrFail($item->produk_id);
-                if ($produk->status !== 'aktif' || $produk->stok < $item->jumlah) {
+                $stokDipesan = PesananItem::query()
+                    ->where('produk_id', $produk->id)
+                    ->whereHas('pesanan', fn ($query) => $query->where('status', 'menunggu_pembayaran'))
+                    ->lockForUpdate()
+                    ->get(['jumlah'])
+                    ->sum('jumlah');
+
+                if ($produk->status !== 'aktif' || $produk->stok - $stokDipesan < $item->jumlah) {
                     abort(422, 'Stok produk tidak mencukupi.');
                 }
                 $subtotal += $produk->harga_petani * $item->jumlah;
@@ -109,7 +118,11 @@ class CheckoutController extends Controller
             return $pesanan;
         });
 
-        return redirect()->route('pesanan.show', $pesanan)
-            ->with('success', 'Pesanan dibuat. Silakan lakukan pembayaran sandbox.');
+        try {
+            return redirect()->away($midtrans->createOrReuse($pesanan));
+        } catch (RuntimeException $exception) {
+            return redirect()->route('pesanan.show', $pesanan)
+                ->withErrors(['pembayaran' => $exception->getMessage()]);
+        }
     }
 }

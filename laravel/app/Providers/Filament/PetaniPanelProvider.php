@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Petani\Resources\PesananMasukResource;
+use App\Filament\Resources\Produks\ProdukResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -28,6 +30,11 @@ class PetaniPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Green,
             ])
+            ->resources([
+                ProdukResource::class,
+                PesananMasukResource::class,
+            ])
+            ->databaseNotifications()
             ->pages([
                 Dashboard::class,
             ])
