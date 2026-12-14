@@ -57,13 +57,17 @@ class Produk extends Model
 
     public function hargaPasarTerbaru(): ?HargaPasar
     {
+        $wilayah = $this->kelompokTani->wilayah;
+
         return $this->komoditas
             ->hargaPasar()
             ->where(function ($query) {
                 $query->where('wilayah', $this->kelompokTani->wilayah)
                     ->orWhere('wilayah', 'Nasional');
             })
+            ->orderByRaw('CASE WHEN wilayah = ? THEN 0 ELSE 1 END', [$wilayah])
             ->orderByDesc('tanggal')
+            ->orderByDesc('id')
             ->first();
     }
 

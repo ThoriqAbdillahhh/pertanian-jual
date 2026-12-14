@@ -50,12 +50,13 @@
             </nav>
 
             <div class="catalog-meta">
-                <span>Harga per {{ $komoditas->first()?->satuan ?? 'satuan' }} · Data contoh</span>
+                <span>Harga pasar menampilkan sumber dan tanggal data</span>
                 <span>{{ $produk->total() }} produk</span>
             </div>
 
             <div class="product-list">
                 @forelse($produk as $item)
+                    @php($hargaPasar = $item->hargaPasarTerbaru())
                     <article class="product-row">
                         <div class="product-summary">
                             <a href="{{ route('katalog.show', $item) }}" aria-label="Lihat {{ $item->nama }}">
@@ -73,14 +74,15 @@
                         <div class="product-price">
                             <span class="price-label">Petani</span>
                             <span class="price-value">Rp{{ number_format($item->harga_petani, 0, ',', '.') }}</span>
-                            @if($item->hargaPasarTerbaru() && $item->persen !== null)
+                            @if($hargaPasar && $item->persen !== null)
                                 <span class="saving">{{ $item->persen >= 0 ? 'Hemat' : 'Lebih mahal' }} {{ abs((int) $item->persen) }}%</span>
                             @endif
                         </div>
                         <div class="product-price">
                             <span class="price-label">Pasar</span>
-                            @if($item->hargaPasarTerbaru())
-                                <span class="price-value">Rp{{ number_format($item->hargaPasarTerbaru()->harga, 0, ',', '.') }}</span>
+                            @if($hargaPasar)
+                                <span class="price-value">Rp{{ number_format($hargaPasar->harga, 0, ',', '.') }}</span>
+                                <span class="price-label">{{ $hargaPasar->sumber }} · {{ $hargaPasar->wilayah }} · {{ $hargaPasar->tanggal->format('d/m/Y') }}</span>
                             @else
                                 <span class="price-label">Belum tersedia</span>
                             @endif

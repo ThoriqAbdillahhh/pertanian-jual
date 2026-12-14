@@ -15,11 +15,11 @@ class DataDemoSeeder extends Seeder
     {
         $padi = Komoditas::updateOrCreate(
             ['nama' => 'Padi'],
-            ['satuan' => 'kg', 'kode_sumber_harga' => 'BERAS', 'aktif' => true],
+            ['satuan' => 'kg', 'kode_sumber_harga' => null, 'aktif' => true],
         );
         $cabai = Komoditas::updateOrCreate(
-            ['nama' => 'Cabai'],
-            ['satuan' => 'kg', 'kode_sumber_harga' => 'CABAI', 'aktif' => true],
+            ['nama' => 'Cabai Merah Keriting'],
+            ['satuan' => 'kg', 'kode_sumber_harga' => '32', 'aktif' => true],
         );
 
         $petani = User::factory()->create([
@@ -47,7 +47,7 @@ class DataDemoSeeder extends Seeder
         Produk::factory()->create([
             'kelompok_tani_id' => $kelompok->id,
             'komoditas_id' => $cabai->id,
-            'nama' => 'Cabai Merah Segar',
+            'nama' => 'Cabai Merah Keriting Segar',
             'harga_petani' => 28000,
             'stok' => 50,
         ]);

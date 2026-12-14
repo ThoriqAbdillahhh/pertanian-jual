@@ -14,6 +14,9 @@ Panduan setup Laragon/MySQL, konfigurasi `.env`, pembuatan akun admin, test, aud
 
 ## Status integrasi
 
-- Midtrans Snap belum membuat transaksi atau mengalihkan pembeli ke halaman pembayaran.
-- Ingestor Rust memerlukan endpoint harga yang telah diverifikasi sebelum dijalankan.
+- Midtrans Snap dan ingestor harga nasional Bapanas sudah diimplementasikan; keduanya masih memerlukan konfigurasi dan verifikasi langsung di lingkungan Laragon.
+- Harga Bapanas bersifat nasional dan endpoint-nya belum memiliki dokumentasi API publik. Harga manual admin tersedia sebagai fallback.
+- Status “dana ditahan” saat ini hanya pencatatan aplikasi; escrow dan payout sungguhan belum terintegrasi.
 - Proyek saat ini ditujukan untuk pengembangan lokal.
+
+Rincian fitur, langkah berikutnya, dan batasan yang diketahui ada di [`STATUS_IMPLEMENTASI.md`](./STATUS_IMPLEMENTASI.md).

@@ -116,6 +116,56 @@ class TatananFondasiTest extends TestCase
             ->assertSee('Padi Organik');
     }
 
+    public function test_harga_pasar_wilayah_dipilih_dan_sumbernya_ditampilkan(): void
+    {
+        $kelompok = KelompokTani::factory()->create([
+            'wilayah' => 'Bandung',
+            'status_verifikasi' => 'disetujui',
+        ]);
+        $komoditas = Komoditas::factory()->create(['nama' => 'Cabai']);
+        $produk = Produk::factory()->create([
+            'kelompok_tani_id' => $kelompok->id,
+            'komoditas_id' => $komoditas->id,
+            'nama' => 'Cabai Uji',
+            'harga_petani' => 30000,
+        ]);
+        $hargaWilayah = HargaPasar::factory()->create([
+            'komoditas_id' => $komoditas->id,
+            'tanggal' => now()->subDay()->toDateString(),
+            'harga' => 35000,
+            'wilayah' => 'Bandung',
+            'sumber' => 'Manual admin',
+        ]);
+        HargaPasar::factory()->create([
+            'komoditas_id' => $komoditas->id,
+            'tanggal' => now()->toDateString(),
+            'harga' => 40000,
+            'wilayah' => 'Nasional',
+            'sumber' => 'Panel Harga Pangan Bapanas',
+        ]);
+
+        $this->assertTrue($hargaWilayah->is($produk->hargaPasarTerbaru()));
+
+        $this->get('/katalog/'.$produk->id)
+            ->assertOk()
+            ->assertSee('Manual admin')
+            ->assertSee('Bandung');
+    }
+
+    public function test_admin_dapat_membuka_form_input_harga_pasar_manual(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $this->actingAs($admin)
+            ->get('/admin/harga-pasars/create')
+            ->assertOk()
+            ->assertSee('Harga per satuan (Rp)')
+            ->assertSee('Wilayah')
+            ->assertSee('Sumber');
+    }
+
     public function test_checkout_mencegah_keranjang_campur_kelompok_dan_webhook_duplikat(): void
     {
         $this->seed(RoleSeeder::class);

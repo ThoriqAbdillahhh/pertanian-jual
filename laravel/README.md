@@ -107,21 +107,22 @@ Isi `rust/.env`:
 
 ```dotenv
 DATABASE_URL=mysql://root:@127.0.0.1:3306/pertanian
-HARGA_PASAR_API_URL=
-HARGA_PASAR_API_KEY=
+BAPANAS_HARGA_API_URL=https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi
 ```
 
 URL database mengikuti format MySQL. Jika username, password, atau nama database mengandung karakter khusus, encode karakter tersebut sesuai format URL. Untuk penggunaan yang lebih aman, buat akun database khusus dengan izin `SELECT` pada `komoditas` dan `INSERT`/`UPDATE` pada `harga_pasar`; jangan beri akses migration, penghapusan data, atau perubahan tabel.
 
-**Penting:** endpoint harga pada contoh konfigurasi belum diverifikasi sebagai API publik yang stabil, termasuk metode request dan bentuk responsnya. Jangan menjalankan ingestor dengan endpoint yang belum dikonfirmasi. Isi `HARGA_PASAR_API_URL` hanya setelah sumber, format respons, satuan harga, dan izin penggunaannya diverifikasi. Harga pasar masih dapat dimasukkan manual oleh admin sebagai fallback.
+Ingestor mengambil ringkasan harga konsumen **Nasional** dari Panel Harga Pangan Bapanas (`level_harga_id=3`) sekali per eksekusi. Endpoint data yang digunakan adalah `https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?level_harga_id=3`. Sumber ini menyediakan JSON harga dan tanggal data, tetapi endpoint tersebut belum memiliki dokumentasi API publik; Bapanas dapat mengubahnya. Nilai `BAPANAS_HARGA_API_URL` dapat dikosongkan untuk memakai URL bawaan atau diubah bila alamat resmi berganti. Ingestor tidak memerlukan API key.
 
-Jika endpoint sudah dikonfirmasi dan `rust/.env` sudah diisi:
+Setelah `rust/.env` diisi dan database MySQL dapat diakses:
 
 ```powershell
 cargo run
 ```
 
-Ingestor membaca komoditas aktif yang memiliki `kode_sumber_harga`, mencoba ulang kegagalan beberapa kali, kemudian mencatat harga ke `harga_pasar`. Ia tidak membuat atau mengubah skema database.
+Isi `kode_sumber_harga` pada komoditas dengan **ID numerik Bapanas** yang nama komoditas serta satuannya cocok. Daftar ID tersedia pada respons endpoint di atas. Ingestor hanya menyimpan harga positif dengan satuan yang cocok, menggunakan tanggal sumber, wilayah `Nasional`, dan sumber `Panel Harga Pangan Bapanas`. Komoditas tanpa pemetaan, tanpa harga, atau dengan satuan berbeda dilewati; harga lama dan input manual tidak dihapus.
+
+Jika komoditas tidak tersedia di Bapanas atau perlu harga wilayah tertentu, admin dapat menambahkan harga melalui `/admin/harga-pasars`. Isi komoditas, tanggal, harga, wilayah, dan sumber; nilai manual tersimpan terpisah dari data Bapanas. Harga wilayah kelompok tani diprioritaskan daripada harga nasional saat keduanya tersedia. Halaman katalog menampilkan sumber, wilayah, dan tanggal harga pembanding.
 
 ### Jadwal harian Windows
 
@@ -142,7 +143,7 @@ Untuk menjalankan sekali sehari, gunakan Windows Task Scheduler:
 4. Isi **Start in** dengan path absolut ke folder `rust/` di repo, agar `dotenvy` menemukan `rust/.env`.
 5. Jalankan task dengan akun Windows yang dapat membaca `.env` dan mengakses MySQL lokal.
 
-Jangan menjadwalkan ingestor sebelum endpoint harga diverifikasi.
+Ingestor dapat dijadwalkan sekali sehari. Karena endpoint Bapanas belum didokumentasikan sebagai API publik stabil, pantau log task dan gunakan input manual admin bila endpoint atau pemetaan komoditas berubah.
 
 Untuk memeriksa dependensi Rust:
 
@@ -156,5 +157,5 @@ cargo audit
 ## Batas integrasi saat ini
 
 - Integrasi Snap sudah membuat sesi dan mengalihkan ke halaman sandbox, tetapi belum diverifikasi terhadap akun Midtrans proyek ini karena kredensial sandbox belum tersedia. Status `dibayar_ditahan` adalah status aplikasi; Midtrans Snap standar bukan layanan escrow dan tidak otomatis menahan atau meneruskan dana ke rekening petani.
-- Sumber harga otomatis belum siap dipakai sebelum endpoint resmi dan format responsnya diverifikasi.
+- Ingestor Bapanas menggunakan endpoint JSON yang dipakai portal resmi Panel Harga Pangan, tetapi belum ada dokumentasi API publik atau jaminan stabilitas endpoint. Harga yang diambil adalah ringkasan nasional tingkat konsumen, bukan harga lokal kelompok tani. Harga manual admin tersedia sebagai fallback dan sumber/tanggal selalu ditampilkan.
 - Proyek ini ditujukan untuk pengembangan lokal, bukan deployment produksi.

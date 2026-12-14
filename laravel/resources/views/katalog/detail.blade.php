@@ -3,6 +3,7 @@
 @section('title', $produk->nama)
 
 @section('content')
+    @php($hargaPasar = $produk->hargaPasarTerbaru())
     <header class="page-heading">
         <p class="eyebrow">{{ $produk->komoditas->nama }} · {{ $produk->kelompokTani->wilayah }}</p>
         <h1>{{ $produk->nama }}</h1>
@@ -24,9 +25,10 @@
             <section class="price-comparison">
                 <p class="eyebrow">Perbandingan Harga</p>
                 <p><span>Petani</span><br><strong>Rp {{ number_format($produk->harga_petani, 0, ',', '.') }}</strong>/{{ $produk->komoditas->satuan }}</p>
-                @if($produk->hargaPasarTerbaru())
-                    <p><span>Pasar</span><br><strong>Rp {{ number_format($produk->hargaPasarTerbaru()->harga, 0, ',', '.') }}</strong>/{{ $produk->komoditas->satuan }}</p>
+                @if($hargaPasar)
+                    <p><span>Pasar</span><br><strong>Rp {{ number_format($hargaPasar->harga, 0, ',', '.') }}</strong>/{{ $produk->komoditas->satuan }}</p>
                     <p>Selisih: Rp {{ number_format($produk->selisih, 0, ',', '.') }}</p>
+                    <p class="price-source">Sumber: {{ $hargaPasar->sumber }} · {{ $hargaPasar->wilayah }} · {{ $hargaPasar->tanggal->format('d/m/Y') }}</p>
                 @else
                     <p>Data harga pasar belum tersedia</p>
                 @endif

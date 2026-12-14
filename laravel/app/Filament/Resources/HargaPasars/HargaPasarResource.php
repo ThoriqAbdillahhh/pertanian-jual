@@ -20,6 +20,12 @@ class HargaPasarResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
+    protected static ?string $navigationLabel = 'Harga Pasar';
+
+    protected static ?string $modelLabel = 'harga pasar';
+
+    protected static ?string $pluralModelLabel = 'harga pasar';
+
     public static function form(Schema $schema): Schema
     {
         return HargaPasarForm::configure($schema);

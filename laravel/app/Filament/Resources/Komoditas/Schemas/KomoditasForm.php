@@ -16,7 +16,10 @@ class KomoditasForm
                     ->required(),
                 TextInput::make('satuan')
                     ->required(),
-                TextInput::make('kode_sumber_harga'),
+                TextInput::make('kode_sumber_harga')
+                    ->numeric()
+                    ->minValue(1)
+                    ->helperText('ID Bapanas untuk harga konsumen nasional; nama dan satuan harus cocok. Kosongkan untuk harga manual.'),
                 Toggle::make('aktif')
                     ->required(),
             ]);
