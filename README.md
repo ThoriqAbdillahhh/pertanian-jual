@@ -1,6 +1,6 @@
 # PanenLangsung
 
-Marketplace hasil pertanian dengan perbandingan harga petani dan harga pasar.
+Marketplace hasil pascapanen dengan perbandingan harga petani dan harga pasar, difokuskan pada beras.
 
 ## Struktur
 
@@ -14,7 +14,8 @@ Panduan setup Laragon/MySQL, konfigurasi `.env`, pembuatan akun admin, test, aud
 
 ## Status integrasi
 
-- Midtrans Snap dan ingestor harga nasional Bapanas sudah diimplementasikan; keduanya masih memerlukan konfigurasi dan verifikasi langsung di lingkungan Laragon.
+- Midtrans Snap sudah diimplementasikan dan perlu diuji dengan akun sandbox. Ingestor Bapanas sudah berhasil menyimpan harga Beras Medium nasional ke MySQL Laragon; ingestor perlu dijadwalkan agar data diperbarui rutin.
+- Fokus ruang lingkup saat ini adalah beras; pemetaan harga otomatis yang sudah diverifikasi adalah Beras Medium.
 - Harga Bapanas bersifat nasional dan endpoint-nya belum memiliki dokumentasi API publik. Harga manual admin tersedia sebagai fallback.
 - Status “dana ditahan” saat ini hanya pencatatan aplikasi; escrow dan payout sungguhan belum terintegrasi.
 - Proyek saat ini ditujukan untuk pengembangan lokal.

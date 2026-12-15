@@ -8,6 +8,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
+
     <header class="site-header">
         <nav class="site-nav" aria-label="Navigasi utama">
             <a class="brand" href="{{ route('beranda') }}">
@@ -17,39 +18,61 @@
                 </svg>
                 <span>PanenLangsung</span>
             </a>
+
             <div class="site-links">
-                <a href="{{ route('katalog.index') }}">Papan Harga</a>
+                <a href="{{ route('katalog.index') }}"
+                   @if(request()->routeIs('katalog.*')) aria-current="page" @endif>
+                    Papan Harga
+                </a>
                 <a href="{{ route('beranda') }}#tentang">Tentang</a>
+
                 @auth
-                    <a href="{{ route('dukung.create') }}">Bantuan</a>
-                    <a class="nav-cart" href="{{ route('keranjang.index') }}">Keranjang</a>
-                    <form action="{{ route('keluar') }}" method="post">
+                    <a href="{{ route('dukung.create') }}"
+                       @if(request()->routeIs('dukung.*')) aria-current="page" @endif>
+                        Bantuan
+                    </a>
+                    <a class="nav-cart" href="{{ route('keranjang.index') }}"
+                       @if(request()->routeIs('keranjang.*')) aria-current="page" @endif>
+                        Keranjang
+                    </a>
+                    <form action="{{ route('keluar') }}" method="post" class="inline-form">
                         @csrf
-                        <button type="submit">Keluar</button>
+                        <button type="submit" class="nav-logout">Keluar</button>
                     </form>
                 @else
                     <a href="{{ route('masuk') }}">Masuk</a>
-                    <a href="{{ route('daftar') }}">Daftar</a>
+                    <a href="{{ route('daftar') }}" class="nav-cta">Daftar</a>
                 @endauth
             </div>
         </nav>
     </header>
-    <main class="site-content">
-        <div class="bulletin">
+
+    <main id="konten-utama" class="site-content">
+        <div class="bulletin" aria-label="Informasi edisi">
             <span>Buletin Panen / 01</span>
             <span>{{ now()->locale('id')->translatedFormat('j F Y') }}</span>
         </div>
+
         @if(session('success'))
-            <p role="status">{{ session('success') }}</p>
+            <p role="status" class="status-message">{{ session('success') }}</p>
         @endif
+
         @yield('content')
     </main>
+
     <footer class="site-footer">
-        <span>PanenLangsung</span>
-        <span aria-hidden="true">·</span>
-        <a href="{{ route('hukum.syarat') }}">Syarat &amp; Ketentuan</a>
-        <span aria-hidden="true">·</span>
-        <a href="{{ route('hukum.privasi') }}">Kebijakan Privasi</a>
+        <div class="footer-brand">
+            <strong>PanenLangsung</strong>
+            <span>Dari lahan petani lokal ke meja makan.</span>
+        </div>
+        <div class="footer-links">
+            <a href="{{ route('hukum.syarat') }}">Syarat &amp; Ketentuan</a>
+            <span aria-hidden="true">·</span>
+            <a href="{{ route('hukum.privasi') }}">Kebijakan Privasi</a>
+        </div>
+        <div class="footer-meta">
+            <span>&copy; {{ now()->year }} PanenLangsung</span>
+        </div>
     </footer>
 </body>
 </html>

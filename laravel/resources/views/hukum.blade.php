@@ -7,11 +7,12 @@
         <p class="eyebrow">Informasi PanenLangsung</p>
         <h1>{{ $halaman?->judul ?? 'Halaman belum tersedia' }}</h1>
     </header>
+
     <article class="page-panel legal-content">
         @if($halaman)
-            <div>{!! $halaman->isi !!}</div>
+            {!! $halaman->isi !!}
         @else
-            <p>Konten halaman ini sedang disiapkan.</p>
+            <p class="empty-state">Konten halaman ini sedang disiapkan. Silakan kembali lagi nanti.</p>
         @endif
     </article>
 @endsection

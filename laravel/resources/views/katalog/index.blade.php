@@ -10,15 +10,15 @@
             <p>Dari kelompok tani ke meja makan. Lihat selisih harga sebelum belanja.</p>
         </div>
         <svg class="hero-art" viewBox="0 0 430 170" role="img" aria-label="Ilustrasi matahari dan sawah">
-            <circle cx="325" cy="57" r="38" fill="#dca642"/>
-            <path d="M0 105c55-43 102-39 155-16 46 20 68 18 105-2 53-29 102-20 170 4v79H0z" fill="#aebd89"/>
-            <path d="M0 124c57-23 96-26 151-5 48 18 83 21 130 0 55-25 98-21 149-4v55H0z" fill="#638268"/>
-            <path d="M0 139c47-12 94-16 146 1 43 14 92 20 137 2 50-20 95-25 147-10v38H0z" fill="#31563f"/>
-            <path d="M0 151c65-12 111-5 155 9m-155 2c66-11 110-4 143 8m287-20c-56-6-101 2-152 18m152-5c-59-5-102 5-134 15" fill="none" stroke="#f1e7c7" stroke-width="2"/>
-            <path d="M129 91h34v22h-34z" fill="#f3ead7"/>
-            <path d="m125 92 21-16 22 16z" fill="#a64d37"/>
-            <rect x="142" y="100" width="9" height="13" fill="#6c3e2d"/>
-            <path d="M47 75q8-11 17 0m-14-10q6-8 12 0m210 4q8-11 17 0m-14-10q6-8 12 0" fill="none" stroke="#496750" stroke-width="2"/>
+            <circle cx="325" cy="57" r="38" fill="#c9963a"/>
+            <path d="M0 105c55-43 102-39 155-16 46 20 68 18 105-2 53-29 102-20 170 4v79H0z" fill="#b9c597"/>
+            <path d="M0 124c57-23 96-26 151-5 48 18 83 21 130 0 55-25 98-21 149-4v55H0z" fill="#6b7f4e"/>
+            <path d="M0 139c47-12 94-16 146 1 43 14 92 20 137 2 50-20 95-25 147-10v38H0z" fill="#254a32"/>
+            <path d="M0 151c65-12 111-5 155 9m-155 2c66-11 110-4 143 8m287-20c-56-6-101 2-152 18m152-5c-59-5-102 5-134 15" fill="none" stroke="#f5eedf" stroke-width="2"/>
+            <path d="M129 91h34v22h-34z" fill="#fffdf7"/>
+            <path d="m125 92 21-16 22 16z" fill="#6e4f35"/>
+            <rect x="142" y="100" width="9" height="13" fill="#254a32"/>
+            <path d="M47 75q8-11 17 0m-14-10q6-8 12 0m210 4q8-11 17 0m-14-10q6-8 12 0" fill="none" stroke="#254a32" stroke-width="2"/>
         </svg>
     </section>
 
@@ -108,15 +108,15 @@
         <aside class="garden-note">
             <span class="note-label">♧ Catatan Kebun</span>
             <svg class="garden-art" viewBox="0 0 400 190" role="img" aria-label="Ilustrasi kebun di perbukitan">
-                <rect width="400" height="190" fill="#d6ddc9"/>
-                <circle cx="317" cy="47" r="27" fill="#dbad5a"/>
-                <path d="M0 109 88 39l73 69 70-61 91 61 78-49v131H0z" fill="#8b9b75"/>
-                <path d="M0 128c54-32 106-39 162-13 57 27 104 26 151 0 37-21 61-19 87-10v85H0z" fill="#496d53"/>
-                <path d="M0 160c74-27 116-21 174 2 57 22 117 21 226-15v43H0z" fill="#294631"/>
+                <rect width="400" height="190" fill="#d6e2c8"/>
+                <circle cx="317" cy="47" r="27" fill="#c9963a"/>
+                <path d="M0 109 88 39l73 69 70-61 91 61 78-49v131H0z" fill="#8fa580"/>
+                <path d="M0 128c54-32 106-39 162-13 57 27 104 26 151 0 37-21 61-19 87-10v85H0z" fill="#4f7352"/>
+                <path d="M0 160c74-27 116-21 174 2 57 22 117 21 226-15v43H0z" fill="#254a32"/>
                 <path d="M35 190q24-62 45 0m-6 0q25-77 49 0m146 0q20-68 42 0m-7 0q23-80 46 0" fill="none" stroke="#c7d09e" stroke-width="4"/>
-                <path d="M105 102h45v40h-45z" fill="#e9ddc7"/>
-                <path d="m99 103 29-24 29 24z" fill="#a84f38"/>
-                <rect x="124" y="117" width="12" height="25" fill="#704431"/>
+                <path d="M105 102h45v40h-45z" fill="#fffdf7"/>
+                <path d="m99 103 29-24 29 24z" fill="#6e4f35"/>
+                <rect x="124" y="117" width="12" height="25" fill="#254a32"/>
             </svg>
             <h3>Kenali asal panenmu.</h3>
             <p>Nama kelompok tani dan lokasi panen tercantum di setiap baris, tepat di samping perbandingan harga.</p>

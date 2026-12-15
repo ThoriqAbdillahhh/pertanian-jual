@@ -15,7 +15,7 @@ const BAPANAS_SOURCE: &str = "Panel Harga Pangan Bapanas";
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 struct Komoditas {
-    id: i64,
+    id: u64,
     nama: String,
     kode_sumber_harga: Option<String>,
     satuan: String,
